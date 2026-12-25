@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Saathi", page_icon="🪔", layout="centered")
+st.set_page_config(page_title="Saathi", page_icon="🪔", layout="centered", initial_sidebar_state="collapsed")
 DATA = Path("data"); DB = DATA / "saathi.xlsx"
 (DATA / "voice").mkdir(parents=True, exist_ok=True); (DATA / "photos").mkdir(exist_ok=True)
 now = lambda: datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
@@ -31,7 +31,7 @@ def load():
     with lock():
         if not DB.exists():
             rows = []
-            for d, arm, b, a in [(5,"No walk",118,182),(4,"With walk",121,160),(3,"No walk",115,174),(2,"With walk",117,154),(1,"No walk",122,187)]:
+            for d, arm, b, a in [(5,"No walk",118,182),(4,"With walk",121,160),(3,"No walk",115,174),(2,"With walk",117,154),(1,"No walk",122,185),(6,"With walk",119,157)]:
                 rows.append([now()-timedelta(days=d), "pair", a-b, arm, f"sample: {b} to {a}"])
             save(pd.DataFrame(rows, columns=COLS), DEFAULTS)
         x = pd.read_excel(DB, sheet_name=None)
@@ -71,10 +71,32 @@ p,label{font-size:1.08rem!important}
 .st-key-nav div[role="radiogroup"]{justify-content:center;width:100%}
 .st-key-pad [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:8px}
 .st-key-pad [data-testid="stColumn"]{min-width:0}
+.hero{background:linear-gradient(150deg,#1b1f52,#4b2a7b);color:#fff;border-radius:22px;padding:16px 18px;text-align:center;position:relative;overflow:hidden;margin-bottom:8px}
+.hero b{display:block;font-size:1.45rem;color:#ffd76a;line-height:1.3}
+.hero span{display:block;font-size:1rem}
+.spark{font-size:1.5rem;animation:pop 2s ease-in-out infinite alternate}
+@keyframes pop{from{transform:scale(.85);opacity:.6}to{transform:scale(1.1);opacity:1}}
+.title{font-size:1.7rem;font-weight:800;margin-top:6px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:8px 0}
+.steps div{background:#fff;border:2px solid #f2a31b;border-radius:14px;padding:8px 4px;font-size:.92rem;line-height:1.25}
+.steps i{display:block;font-style:normal;font-size:1.7rem}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>""", unsafe_allow_html=True)
 
 def card(body, cls=""): st.markdown(f'<div class="card {cls}">{body}</div>', unsafe_allow_html=True)
+
+def holiday():
+    d = now(); md = (d.month, d.day)
+    if md == (12, 25): return "Merry Christmas and happy New Year " + str(d.year+1), "Holiday today? Enjoy it, then take a short walk with family."
+    if md >= (12, 26) or md <= (1, 7): return "Happy New Year " + str(d.year + (d.month == 12)), "New year, one small habit: walk 15 minutes after dinner."
+    fixed = {(1,26): "Happy Republic Day", (8,15): "Happy Independence Day", (10,2): "Happy Gandhi Jayanti"}
+    if md in fixed: return fixed[md], "Celebrate, then take your after-dinner walk."
+    return None
+
+def header(title, purpose):
+    h = holiday()
+    if h: st.markdown(f'<div class="hero"><div class="spark">🎆 ✨ 🎉</div><b>{h[0]}</b><span>{h[1]}</span></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="title">{title}</div><div>{purpose}</div>', unsafe_allow_html=True)
 
 def results(log, q):
     _, a, b = QUESTIONS[q]
@@ -128,7 +150,8 @@ def sugar_check(log, cfg):
 
 # ---------- Patient tabs ----------
 def today(log, cfg, hi):
-    st.title("नमस्ते, रमेश जी" if hi else "Namaste, Ramesh-ji")
+    header("नमस्ते, रमेश जी" if hi else "Namaste, Ramesh-ji", "Saathi helps you learn which daily habits keep your blood sugar steady.")
+    st.markdown('<div class="steps"><div><i>🩸</i>Check sugar before and after dinner</div><div><i>🚶</i>Try a 15-minute walk</div><div><i>💡</i>See what works for you</div></div>', unsafe_allow_html=True)
     if st.session_state.get("alert"): st.error(st.session_state.alert)
     if not cfg["lock"]:
         answer_card(log, cfg["question"])
@@ -157,7 +180,7 @@ def today(log, cfg, hi):
                 add("photo", note=name); st.rerun()
 
 def book(log, cfg):
-    st.title("What works for me")
+    header("📖 What works for me", "Your personal book of answers, built from your own sugar checks.")
     found = False
     for q in QUESTIONS:
         if any(len(v) for v in results(log, q).values()): answer_card(log, q); found = True
@@ -166,7 +189,7 @@ def book(log, cfg):
     card(f"<b>Habits keeping you steady</b><br>🚶 {walks} walk days recorded")
 
 def yatra(log, cfg):
-    st.title("Saathi Yatra")
+    header("🎲 Saathi Yatra", "A year-long board game. Walk 3 days and do 1 check to move a square. You never move back.")
     wk = now() - timedelta(days=now().weekday()); wk = wk.replace(hour=0, minute=0, second=0, microsecond=0)
     w = log[log["time"] >= wk]
     days = w[w["type"] == "walk"]["time"].dt.date.nunique(); pairs = (w["type"].isin(["pair","late"])).sum()
@@ -190,7 +213,7 @@ def yatra(log, cfg):
         add("rest"); st.rerun()
 
 def people(log, cfg):
-    st.title("People")
+    header("👪 People", "Your nutritionist and family support you here. You choose what family can see.")
     card(f"<b>Care team</b><br>{html.escape(str(cfg['nutri']))}")
     st.subheader("What Ankit can see")
     for k, label in [("share_effort","Effort and Yatra milestones"),("share_walk","Walk challenges"),("share_sugar","Glucose readings")]:
@@ -199,7 +222,7 @@ def people(log, cfg):
 
 # ---------- Family and care team ----------
 def family(log, cfg):
-    st.title("Ankit's view")
+    header("💌 Family view", "Ankit cheers Dad on and sees only what Dad chooses to share.")
     if cfg["share_effort"]: card(f"Dad is on <b>square {int(cfg['square'])}</b> of his Yatra.")
     if cfg["share_walk"]: card(f"Walk days recorded: <b>{log[log['type']=='walk']['time'].dt.date.nunique()}</b>")
     if cfg["share_sugar"]:
@@ -210,7 +233,7 @@ def family(log, cfg):
         (DATA/"voice"/f"family{now():%Y%m%d%H%M%S}.wav").write_bytes(a.getvalue()); st.success("Voice note sent.")
 
 def care(log, cfg):
-    st.title("Care team")
+    header("🩺 Care team", "Staff see safety alerts first and send advice to patients.")
     try: pin = str(st.secrets.get("care_pin", "1234"))
     except Exception: pin = "1234"
     if st.text_input("PIN", type="password") != pin: st.stop()
@@ -241,9 +264,8 @@ def care(log, cfg):
         except (KeyError, ValueError, AssertionError): st.error("This file is not a Saathi backup.")
 
 log, cfg = load()
-c1, c2 = st.columns([3, 2])
-role = c1.selectbox("View as", ["Patient", "Family", "Care team"])
-hi = c2.selectbox("Language", ["English", "हिन्दी"]) == "हिन्दी"
+role = st.sidebar.selectbox("View as", ["Patient", "Family", "Care team"])
+hi = st.sidebar.selectbox("Language", ["English", "हिन्दी"]) == "हिन्दी"
 if role == "Patient":
     tabs = ["🏠 Today", "📖 Book", "🎲 Yatra", "👪 People"]
     with st.container(key="nav"):
