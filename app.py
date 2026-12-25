@@ -1,4 +1,4 @@
-import html, os, threading
+import os, threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -49,50 +49,9 @@ def setv(**kw):
     with lock():
         log, cfg = load(); cfg.update({k: (v.lstrip("=") if isinstance(v, str) else v) for k, v in kw.items()}); save(log, cfg)
 
-# ---------- Look ----------
-st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap');
-html,body,.stApp,button,input,textarea,p{font-family:'Mukta',sans-serif!important}
-.stApp{background:#f5f7fc;color:#23305c}
-header[data-testid="stHeader"]{background:transparent}
-.block-container{max-width:480px;padding:2.5rem 1rem 8rem}
-p,label{font-size:1.08rem!important}
-.stButton button{min-height:3.2rem;border-radius:14px;font-weight:600;transition:transform .12s}
-.stButton button:active{transform:scale(.96)}
-.card{background:#fff;border-radius:18px;padding:16px 18px;margin:8px 0;border:1px solid #dfe4f2}
-.answer{background:#23305c;color:#fff;border-bottom:6px solid #f2a31b;font-size:1.25rem}
-.bar{height:30px;border-radius:8px;background:#f2a31b;color:#23305c;padding:0 10px;font-weight:800;font-size:1rem;margin:4px 0;animation:grow .8s ease-out;white-space:nowrap}
-.bar.g{background:#8fd6ae}
-@keyframes grow{from{max-width:0}to{max-width:100%}}
-.board{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.sq{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem}
-.me{background:#23305c!important;color:#fff;font-size:1.3rem;box-shadow:0 0 0 3px #f2a31b}
-.st-key-nav{position:fixed;bottom:0;left:0;right:0;z-index:999;background:#fff;border-top:1px solid #dfe4f2;padding:8px 4px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center}
-.st-key-nav div[role="radiogroup"]{justify-content:center;width:100%}
-.st-key-pad [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:8px}
-.st-key-pad [data-testid="stColumn"]{min-width:0}
-.hero{background:linear-gradient(150deg,#1b1f52,#4b2a7b);color:#fff;border-radius:22px;padding:16px 18px;text-align:center;position:relative;overflow:hidden;margin-bottom:8px}
-.hero b{display:block;font-size:1.45rem;color:#ffd76a;line-height:1.3}
-.hero span{display:block;font-size:1rem}
-.spark{font-size:1.5rem;animation:pop 2s ease-in-out infinite alternate}
-@keyframes pop{from{transform:scale(.85);opacity:.6}to{transform:scale(1.1);opacity:1}}
-.title{font-size:1.7rem;font-weight:800;margin-top:6px}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:8px 0}
-.steps div{background:#fff;border:2px solid #f2a31b;border-radius:14px;padding:8px 4px;font-size:.92rem;line-height:1.25}
-.steps i{display:block;font-style:normal;font-size:1.7rem}
-.particles{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.particles i{position:absolute;top:100%;font-style:normal;opacity:.4;animation:float linear infinite}
-@keyframes float{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(28px,-58vh) rotate(160deg)}100%{transform:translate(-12px,-115vh) rotate(320deg)}}
-.card{box-shadow:0 6px 18px rgba(35,48,92,.09);transition:transform .25s,box-shadow .25s}
-.card:hover,.card:active{transform:translateY(-3px);box-shadow:0 12px 26px rgba(35,48,92,.18)}
-.stButton button:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(35,48,92,.18)}
-.sq{transition:transform .15s}.sq:hover{transform:scale(1.2)}
-.me{animation:beat 1.2s ease-in-out infinite alternate}
-@keyframes beat{to{transform:scale(1.15)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>""", unsafe_allow_html=True)
-
-def card(body, cls=""): st.markdown(f'<div class="card {cls}">{body}</div>', unsafe_allow_html=True)
+# ---------- Lo-fi graphics (SVG, no CSS) ----------
+def card(body):
+    with st.container(border=True): st.markdown(body)
 
 def holiday():
     d = now(); md = (d.month, d.day)
@@ -102,21 +61,35 @@ def holiday():
     if md in fixed: return fixed[md], "Celebrate, then take your after-dinner walk."
     return None
 
-SCENES = {"today": ("#fff1cf","#e3ecff","🪔 ☀️ 🍵 🚶 ✨"), "book": ("#efe6ff","#fdf6e3","📖 ✏️ ⭐ 🍃 💡"),
-          "yatra": ("#dcf5e6","#fff0c2","🎲 ⭐ 🏁 🎉 👣"), "people": ("#ffe3ea","#e8efff","💛 💬 🤝 🌸 ✨"),
-          "family": ("#ffe8d6","#ffe3f0","💌 💛 🎈 🏠 ✨"), "care": ("#dcf1f7","#f4f9ff","🩺 ➕ 💙 🍃 ✨")}
+SCENES = {"today": ("#3b2f63","#f29e7a","🍵"), "book": ("#2e3a62","#c9a0c9","📖"), "yatra": ("#24485a","#e8c27a","🎲"),
+          "people": ("#4a2f5e","#ee9ca7","💬"), "family": ("#553358","#f5b58a","💌"), "care": ("#1f3f5c","#8fc7c2","🩺")}
 
-def scene(name):
-    top, bottom, icons = SCENES[name]; icons = icons.split()
-    if holiday(): icons += ["❄️", "🎆", "🎊"]
-    dots = "".join(f'<i style="left:{(i*37+5)%96}%;font-size:{14+i*7%16}px;animation-duration:{11+i*5%12}s;animation-delay:-{i*13%19}s">{icons[i%len(icons)]}</i>' for i in range(18))
-    st.markdown(f'<style>.stApp{{background:linear-gradient(165deg,{top},{bottom} 70%) fixed}}</style><div class="particles" aria-hidden="true">{dots}</div>', unsafe_allow_html=True)
+def art(name):
+    top, low, item = SCENES[name]; h = holiday()
+    stars = "".join(f'<circle cx="{40+i*47%310}" cy="{24+i*29%60}" r="1.6" fill="#fff6d5"><animate attributeName="opacity" values="1;.2;1" dur="{2+i%3}s" repeatCount="indefinite"/></circle>' for i in range(12))
+    rain = "".join(f'<path d="M{40+i*23} 20l-5 14" stroke="#cfe0ff" opacity=".35"><animateTransform attributeName="transform" type="translate" values="0 0;-40 115" dur="{1.1+i%4*.2}s" repeatCount="indefinite"/></path>' for i in range(15))
+    city = "".join(f'<rect x="{30+i*43}" y="{112-i*31%40}" width="38" height="{48+i*31%40}" fill="#241d3d"/><rect x="{40+i*43}" y="{124-i*31%40}" width="6" height="8" fill="#ffd98a"/>' for i in range(8))
+    lights = "".join(f'<circle cx="{20+i*30}" cy="{9+i%2*6}" r="4" fill="{["#ff8f8f","#ffd76a","#8fd6ae"][i%3]}"><animate attributeName="opacity" values="1;.3;1" dur="{1+i%3*.4}s" repeatCount="indefinite"/></circle>' for i in range(13)) if h else ""
+    hello = f'<text x="200" y="232" text-anchor="middle" font-family="monospace" font-size="15" fill="#ffd98a">{h[0]}</text>' if h else ""
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{low}"/></linearGradient><clipPath id="w"><rect x="30" y="20" width="340" height="140"/></clipPath></defs>
+<rect width="400" height="240" rx="18" fill="#3a3257"/><rect x="30" y="20" width="340" height="140" fill="url(#s)"/><g clip-path="url(#w)">{stars}<circle cx="310" cy="55" r="20" fill="#ffeab0"/>{city}{rain}</g>
+<path d="M30 20h340v140H30zM200 20v140" fill="none" stroke="#1b1630" stroke-width="7"/><rect y="180" width="400" height="34" fill="#8a5a5a"/>
+<ellipse cx="300" cy="170" rx="42" ry="19" fill="#1b1630"/><circle cx="264" cy="164" r="15" fill="#1b1630"/><path d="M252 158l2-17 12 9zM267 150l12-9 1 17z" fill="#1b1630"/><path d="M256 165q4 3 8 0M268 165q4 3 8 0" stroke="#ffd98a" fill="none"/>
+<text x="80" y="184" font-size="42">{item}</text><path d="M92 140q-10-10 0-20t0-18" stroke="#fff" fill="none" opacity=".5"><animate attributeName="opacity" values=".1;.7;.1" dur="3s" repeatCount="indefinite"/></path>{lights}{hello}</svg>'''
+
+def board(pos):
+    cells = ""
+    for n in range(1, 53):
+        r, c = divmod(n-1, 8); x = 4+(7-c if r % 2 else c)*49; y = 4+r*49
+        color = ["#e8a0a0","#9fcfae","#ecd08a","#a3bce8"][(n-1)//13]
+        label = "🙂" if n == pos else "★" if n % 13 == 0 else n
+        cells += f'<rect x="{x}" y="{y}" width="45" height="45" rx="10" fill="{"#fff6d5" if n == pos else color}"/><text x="{x+22}" y="{y+29}" text-anchor="middle" font-family="monospace" font-size="17" fill="#2b2542">{label}</text>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 347">{cells}</svg>'
 
 def header(title, purpose, name="today"):
-    scene(name)
-    h = holiday()
-    if h: st.markdown(f'<div class="hero"><div class="spark">🎆 ✨ 🎉</div><b>{h[0]}</b><span>{h[1]}</span></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="title">{title}</div><div>{purpose}</div>', unsafe_allow_html=True)
+    st.image(art(name), use_container_width=True)
+    st.subheader(title); st.caption(purpose)
+    if holiday(): st.info(holiday()[1])
 
 def results(log, q):
     _, a, b = QUESTIONS[q]
@@ -125,17 +98,14 @@ def results(log, q):
 
 def answer_card(log, q):
     r = results(log, q); (a, x), (b, y) = r.items()
-    if min(len(x), len(y)) < 3:
-        dots = lambda n: "●" * min(n, 3) + "○" * max(3-n, 0)
-        card(f"<b>{QUESTIONS[q][0]}</b><br>{a}: {dots(len(x))}<br>{b}: {dots(len(y))}")
-        return
-    m, n = round(x.mean()), round(y.mean()); top = max(m, n, 1)
-    card(f"<b>{QUESTIONS[q][0]}</b><br>In your tries, sugar rose {n} points ({b.lower()}) and {m} ({a.lower()})."
-         f'<div class="bar" style="width:{max(n,0)/top*100}%">{b}: {n}</div><div class="bar g" style="width:{max(m,0)/top*100}%">{a}: {m}</div>', "answer")
-
-def key(k):
-    v = st.session_state.get("num", "")
-    st.session_state.num = v[:-1] if k == "⌫" else "" if k == "C" else (v + k)[:3]
+    with st.container(border=True):
+        st.markdown(f"**{QUESTIONS[q][0]}**")
+        if min(len(x), len(y)) < 3:
+            for arm, v in r.items(): st.write(f"{arm}: {min(len(v),3)} of 3 tries")
+            return
+        m, n = round(x.mean()), round(y.mean()); top = max(m, n, 1)
+        st.write(f"In your tries, sugar rose {n} points ({b.lower()}) and {m} ({a.lower()}).")
+        for arm, v in ((b, n), (a, m)): st.progress(max(v, 0)/top, f"{arm}: {v}")
 
 def sugar_check(log, cfg):
     q = cfg["question"]; _, a, b = QUESTIONS[q]
@@ -143,16 +113,11 @@ def sugar_check(log, cfg):
     if pend:
         st.info(f"Before: {pend['before']}. Check again around {(pend['at']+timedelta(hours=2)):%I:%M %p}. Keep this page open.")
     arm = st.radio("This try", [a, b], horizontal=True) if not pend and not cfg["lock"] else (pend or {}).get("arm", "")
-    num = st.session_state.get("num", "")
-    card(f"<div style='font-size:3.5rem;text-align:center;font-weight:800'>{num or '–'}</div>")
-    with st.container(key="pad"):
-        for row in ("123", "456", "789", ["C", "0", "⌫"]):
-            for col, k in zip(st.columns(3), row):
-                col.button(k, key="k"+k, on_click=key, args=(k,), use_container_width=True)
+    st.number_input("Sugar reading (mg/dL)", 20, 600, value=None, step=1, key="num")
     label = "Save after-meal reading" if pend else "Save reading" if cfg["lock"] else "Save before-meal reading"
     def commit():
-        s = st.session_state.get("num", "")
-        if not s or not 20 <= int(s) <= 600:
+        s = st.session_state.get("num")
+        if s is None:
             st.session_state.msg = "Enter a reading from 20 to 600."; return
         v = int(s); add("sugar", v)
         if v < cfg["low"]: st.session_state.alert = "Low sugar. Take 15 g of fast sugar now, recheck in 15 minutes, and call your doctor. If you feel faint or confused, get emergency help."
@@ -164,14 +129,14 @@ def sugar_check(log, cfg):
             st.session_state.pending = None
         elif not cfg["lock"]:
             st.session_state.pending = {"before": v, "at": now(), "arm": arm}
-        st.session_state.num = ""; st.session_state.msg = "Reading saved."
+        st.session_state.num = None; st.session_state.msg = "Reading saved."
     st.button(label, on_click=commit, type="primary", use_container_width=True)
     if "msg" in st.session_state: st.toast(st.session_state.pop("msg"))
 
 # ---------- Patient tabs ----------
 def today(log, cfg, hi):
     header("नमस्ते, रमेश जी" if hi else "Namaste, Ramesh-ji", "Saathi helps you learn which daily habits keep your blood sugar steady.")
-    st.markdown('<div class="steps"><div><i>🩸</i>Check sugar before and after dinner</div><div><i>🚶</i>Try a 15-minute walk</div><div><i>💡</i>See what works for you</div></div>', unsafe_allow_html=True)
+    card("1. 🩸 Check sugar before and after dinner  \n2. 🚶 Try a 15-minute walk  \n3. 💡 See what works for you")
     if st.session_state.get("alert"): st.error(st.session_state.alert)
     if not cfg["lock"]:
         answer_card(log, cfg["question"])
@@ -179,7 +144,7 @@ def today(log, cfg, hi):
             for k, v in QUESTIONS.items():
                 if st.button(v[0], key="q"+k, use_container_width=True):
                     setv(question=k); st.session_state.pending = None; st.rerun()
-    card(f"<b>Priya, nutritionist</b><br>{html.escape(str(cfg['nutri']))}")
+    card(f"**Priya, nutritionist**  \n{cfg['nutri']}")
     for f in sorted((DATA/"voice").glob("family*.wav"))[-1:]:
         st.write("Voice note from Ankit"); st.audio(str(f))
     done = ((log["type"] == "walk") & (log["time"].dt.date == now().date())).any()
@@ -206,7 +171,7 @@ def book(log, cfg):
         if any(len(v) for v in results(log, q).values()): answer_card(log, q); found = True
     if not found: st.info("Your first page appears after your first before-and-after check.")
     walks = log[log["type"] == "walk"]["time"].dt.date.nunique()
-    card(f"<b>Habits keeping you steady</b><br>🚶 {walks} walk days recorded")
+    card(f"**Habits keeping you steady**  \n🚶 {walks} walk days recorded")
 
 def yatra(log, cfg):
     header("🎲 Saathi Yatra", "A year-long board game. Walk 3 days and do 1 check to move a square. You never move back.", "yatra")
@@ -216,14 +181,7 @@ def yatra(log, cfg):
     tag = f"{wk:%G-%V}"; pos = int(cfg["square"])
     if days >= 3 and pairs >= 1 and cfg["moved_week"] != tag and pos < 52:
         pos += 1; setv(square=pos, moved_week=tag); st.balloons()
-    cells = ""
-    for row in range(7):
-        nums = list(range(row*8+1, min(row*8+9, 53)))
-        nums += [0]*(8-len(nums))
-        for n in (nums[::-1] if row % 2 else nums):
-            color = ["#ffd9d6","#d5efdd","#fff0bd","#d6e4ff"][(n-1)//13] if n else "transparent"
-            cells += f'<div class="sq {"me" if n==pos else ""}" style="background:{color}">{"" if not n else "🙂" if n==pos else "★" if n%13==0 else n}</div>'
-    card(f'<div class="board">{cells}</div>')
+    st.image(board(pos), use_container_width=True)
     st.progress(min(days/3, 1.0), f"Walk days this week: {days} of 3")
     st.progress(min(float(pairs), 1.0), f"Paired checks this week: {min(pairs,1)} of 1")
     month = log[(log["type"] == "rest") & (log["time"].dt.strftime("%Y-%m") == f"{now():%Y-%m}")]
@@ -234,7 +192,7 @@ def yatra(log, cfg):
 
 def people(log, cfg):
     header("👪 People", "Your nutritionist and family support you here. You choose what family can see.", "people")
-    card(f"<b>Care team</b><br>{html.escape(str(cfg['nutri']))}")
+    card(f"**Care team**  \n{cfg['nutri']}")
     st.subheader("What Ankit can see")
     for k, label in [("share_effort","Effort and Yatra milestones"),("share_walk","Walk challenges"),("share_sugar","Glucose readings")]:
         v = st.toggle(label, value=bool(cfg[k]))
@@ -243,8 +201,8 @@ def people(log, cfg):
 # ---------- Family and care team ----------
 def family(log, cfg):
     header("💌 Family view", "Ankit cheers Dad on and sees only what Dad chooses to share.", "family")
-    if cfg["share_effort"]: card(f"Dad is on <b>square {int(cfg['square'])}</b> of his Yatra.")
-    if cfg["share_walk"]: card(f"Walk days recorded: <b>{log[log['type']=='walk']['time'].dt.date.nunique()}</b>")
+    if cfg["share_effort"]: card(f"Dad is on **square {int(cfg['square'])}** of his Yatra.")
+    if cfg["share_walk"]: card(f"Walk days recorded: **{log[log['type']=='walk']['time'].dt.date.nunique()}**")
     if cfg["share_sugar"]:
         s = log[log["type"] == "sugar"].tail(5)
         st.dataframe(s[["time","value"]], hide_index=True, use_container_width=True)
