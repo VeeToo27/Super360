@@ -80,6 +80,15 @@ p,label{font-size:1.08rem!important}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:8px 0}
 .steps div{background:#fff;border:2px solid #f2a31b;border-radius:14px;padding:8px 4px;font-size:.92rem;line-height:1.25}
 .steps i{display:block;font-style:normal;font-size:1.7rem}
+.particles{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.particles i{position:absolute;top:100%;font-style:normal;opacity:.4;animation:float linear infinite}
+@keyframes float{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(28px,-58vh) rotate(160deg)}100%{transform:translate(-12px,-115vh) rotate(320deg)}}
+.card{box-shadow:0 6px 18px rgba(35,48,92,.09);transition:transform .25s,box-shadow .25s}
+.card:hover,.card:active{transform:translateY(-3px);box-shadow:0 12px 26px rgba(35,48,92,.18)}
+.stButton button:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(35,48,92,.18)}
+.sq{transition:transform .15s}.sq:hover{transform:scale(1.2)}
+.me{animation:beat 1.2s ease-in-out infinite alternate}
+@keyframes beat{to{transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>""", unsafe_allow_html=True)
 
@@ -93,7 +102,18 @@ def holiday():
     if md in fixed: return fixed[md], "Celebrate, then take your after-dinner walk."
     return None
 
-def header(title, purpose):
+SCENES = {"today": ("#fff1cf","#e3ecff","🪔 ☀️ 🍵 🚶 ✨"), "book": ("#efe6ff","#fdf6e3","📖 ✏️ ⭐ 🍃 💡"),
+          "yatra": ("#dcf5e6","#fff0c2","🎲 ⭐ 🏁 🎉 👣"), "people": ("#ffe3ea","#e8efff","💛 💬 🤝 🌸 ✨"),
+          "family": ("#ffe8d6","#ffe3f0","💌 💛 🎈 🏠 ✨"), "care": ("#dcf1f7","#f4f9ff","🩺 ➕ 💙 🍃 ✨")}
+
+def scene(name):
+    top, bottom, icons = SCENES[name]; icons = icons.split()
+    if holiday(): icons += ["❄️", "🎆", "🎊"]
+    dots = "".join(f'<i style="left:{(i*37+5)%96}%;font-size:{14+i*7%16}px;animation-duration:{11+i*5%12}s;animation-delay:-{i*13%19}s">{icons[i%len(icons)]}</i>' for i in range(18))
+    st.markdown(f'<style>.stApp{{background:linear-gradient(165deg,{top},{bottom} 70%) fixed}}</style><div class="particles" aria-hidden="true">{dots}</div>', unsafe_allow_html=True)
+
+def header(title, purpose, name="today"):
+    scene(name)
     h = holiday()
     if h: st.markdown(f'<div class="hero"><div class="spark">🎆 ✨ 🎉</div><b>{h[0]}</b><span>{h[1]}</span></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="title">{title}</div><div>{purpose}</div>', unsafe_allow_html=True)
@@ -180,7 +200,7 @@ def today(log, cfg, hi):
                 add("photo", note=name); st.rerun()
 
 def book(log, cfg):
-    header("📖 What works for me", "Your personal book of answers, built from your own sugar checks.")
+    header("📖 What works for me", "Your personal book of answers, built from your own sugar checks.", "book")
     found = False
     for q in QUESTIONS:
         if any(len(v) for v in results(log, q).values()): answer_card(log, q); found = True
@@ -189,7 +209,7 @@ def book(log, cfg):
     card(f"<b>Habits keeping you steady</b><br>🚶 {walks} walk days recorded")
 
 def yatra(log, cfg):
-    header("🎲 Saathi Yatra", "A year-long board game. Walk 3 days and do 1 check to move a square. You never move back.")
+    header("🎲 Saathi Yatra", "A year-long board game. Walk 3 days and do 1 check to move a square. You never move back.", "yatra")
     wk = now() - timedelta(days=now().weekday()); wk = wk.replace(hour=0, minute=0, second=0, microsecond=0)
     w = log[log["time"] >= wk]
     days = w[w["type"] == "walk"]["time"].dt.date.nunique(); pairs = (w["type"].isin(["pair","late"])).sum()
@@ -213,7 +233,7 @@ def yatra(log, cfg):
         add("rest"); st.rerun()
 
 def people(log, cfg):
-    header("👪 People", "Your nutritionist and family support you here. You choose what family can see.")
+    header("👪 People", "Your nutritionist and family support you here. You choose what family can see.", "people")
     card(f"<b>Care team</b><br>{html.escape(str(cfg['nutri']))}")
     st.subheader("What Ankit can see")
     for k, label in [("share_effort","Effort and Yatra milestones"),("share_walk","Walk challenges"),("share_sugar","Glucose readings")]:
@@ -222,7 +242,7 @@ def people(log, cfg):
 
 # ---------- Family and care team ----------
 def family(log, cfg):
-    header("💌 Family view", "Ankit cheers Dad on and sees only what Dad chooses to share.")
+    header("💌 Family view", "Ankit cheers Dad on and sees only what Dad chooses to share.", "family")
     if cfg["share_effort"]: card(f"Dad is on <b>square {int(cfg['square'])}</b> of his Yatra.")
     if cfg["share_walk"]: card(f"Walk days recorded: <b>{log[log['type']=='walk']['time'].dt.date.nunique()}</b>")
     if cfg["share_sugar"]:
@@ -233,7 +253,7 @@ def family(log, cfg):
         (DATA/"voice"/f"family{now():%Y%m%d%H%M%S}.wav").write_bytes(a.getvalue()); st.success("Voice note sent.")
 
 def care(log, cfg):
-    header("🩺 Care team", "Staff see safety alerts first and send advice to patients.")
+    header("🩺 Care team", "Staff see safety alerts first and send advice to patients.", "care")
     try: pin = str(st.secrets.get("care_pin", "1234"))
     except Exception: pin = "1234"
     if st.text_input("PIN", type="password") != pin: st.stop()
